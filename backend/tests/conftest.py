@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.auth import hash_password
 from app.database import get_db
@@ -15,7 +16,11 @@ from app.models import Base, Contract, Counterparty, ServiceItem, User, UserRole
 @pytest.fixture(scope="function")
 def client() -> Generator[TestClient, None, None]:
     os.environ.setdefault("JWT_SECRET", "test-secret")
-    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
 
     @event.listens_for(engine, "connect")
     def _fk(dbapi_connection, connection_record) -> None:  # noqa: ANN001

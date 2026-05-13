@@ -233,3 +233,123 @@ class MonthlyInflowsOut(BaseModel):
     to_date: date
     series: list[PeriodAmountPoint]
     total: Decimal
+
+
+# --- Analysts & expenses (преддипломный отчёт, гл. 4) ---
+
+
+class AnalystGradeEnum(str, Enum):
+    junior = "junior"
+    middle = "middle"
+    senior = "senior"
+    lead = "lead"
+
+
+class AnalystPlacementEnum(str, Enum):
+    bench = "bench"
+    project = "project"
+
+
+class AnalystBase(BaseModel):
+    full_name: str
+    grade: AnalystGradeEnum
+    daily_rate: Decimal = Field(default=Decimal("0"))
+    utilization_pct: Decimal = Field(default=Decimal("0"))
+    placement: AnalystPlacementEnum = AnalystPlacementEnum.bench
+    contract_id: int | None = None
+
+
+class AnalystCreate(AnalystBase):
+    pass
+
+
+class AnalystUpdate(BaseModel):
+    full_name: str | None = None
+    grade: AnalystGradeEnum | None = None
+    daily_rate: Decimal | None = None
+    utilization_pct: Decimal | None = None
+    placement: AnalystPlacementEnum | None = None
+    contract_id: int | None = None
+
+
+class AnalystOut(AnalystBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+
+
+class ExpenseBase(BaseModel):
+    category: str
+    description: str
+    amount: Decimal
+    expense_date: date
+    note: str | None = None
+    counterparty_id: int | None = None
+
+
+class ExpenseCreate(ExpenseBase):
+    pass
+
+
+class ExpenseUpdate(BaseModel):
+    category: str | None = None
+    description: str | None = None
+    amount: Decimal | None = None
+    expense_date: date | None = None
+    note: str | None = None
+    counterparty_id: int | None = None
+
+
+class ExpenseOut(ExpenseBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+
+
+class MonthCashflowPoint(BaseModel):
+    period: date
+    inflow: Decimal
+    outflow: Decimal
+    net: Decimal
+
+
+class CategoryAmountPoint(BaseModel):
+    category: str
+    amount: Decimal
+
+
+class DashboardSummaryOut(BaseModel):
+    from_date: date
+    to_date: date
+    revenue: Decimal
+    expenses_total: Decimal
+    net_profit: Decimal
+    analysts_total: int
+    analysts_on_project: int
+    avg_utilization_pct: Decimal
+    monthly_cashflow: list[MonthCashflowPoint]
+    expenses_by_category: list[CategoryAmountPoint]
+
+
+class CashflowLedgerRow(BaseModel):
+    entry_date: date
+    direction: str  # "in" | "out"
+    amount: Decimal
+    label: str
+    reference: str | None = None
+
+
+class MarginByCounterpartyRow(BaseModel):
+    counterparty_id: int
+    counterparty_name: str
+    revenue: Decimal
+    attributed_expenses: Decimal
+    margin: Decimal
+
+
+class MarginByCounterpartyOut(BaseModel):
+    from_date: date
+    to_date: date
+    rows: list[MarginByCounterpartyRow]

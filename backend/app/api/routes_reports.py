@@ -4,11 +4,13 @@ from decimal import Decimal
 
 from fastapi import APIRouter
 from sqlalchemy import func, select
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, SessionDep
-from app.models import Contract, Counterparty, Invoice, Payment
+from app.models import Contract, Counterparty, Expense, Invoice, Payment
 from app.schemas import (
+    MarginByCounterpartyOut,
+    MarginByCounterpartyRow,
     MonthlyInflowsOut,
     PeriodAmountPoint,
     ReceivableRow,
@@ -88,3 +90,58 @@ def report_monthly_inflows(from_date: date, to_date: date, db: SessionDep, _user
         series=series,
         total=total.quantize(Decimal("0.01")),
     )
+
+
+@router.get("/margin-by-counterparty", response_model=MarginByCounterpartyOut)
+def report_margin_by_counterparty(
+    from_date: date, to_date: date, db: SessionDep, _user: CurrentUser
+) -> MarginByCounterpartyOut:
+    rev_stmt = (
+        select(Counterparty.id, Counterparty.name, func.coalesce(func.sum(Payment.amount), 0))
+        .join(Contract, Contract.counterparty_id == Counterparty.id)
+        .join(Invoice, Invoice.contract_id == Contract.id)
+        .join(Payment, Payment.invoice_id == Invoice.id)
+        .where(Payment.payment_date >= from_date, Payment.payment_date <= to_date)
+        .group_by(Counterparty.id, Counterparty.name)
+    )
+    revenue_by: dict[int, tuple[str, Decimal]] = {}
+    for cp_id, name, amt in db.execute(rev_stmt).all():
+        revenue_by[cp_id] = (name, Decimal(str(amt)).quantize(Decimal("0.01")))
+
+    exp_stmt = (
+        select(Expense.counterparty_id, func.coalesce(func.sum(Expense.amount), 0))
+        .where(
+            Expense.expense_date >= from_date,
+            Expense.expense_date <= to_date,
+            Expense.counterparty_id.isnot(None),
+        )
+        .group_by(Expense.counterparty_id)
+    )
+    exp_by: dict[int, Decimal] = {}
+    for cp_id, amt in db.execute(exp_stmt).all():
+        if cp_id is not None:
+            exp_by[cp_id] = Decimal(str(amt)).quantize(Decimal("0.01"))
+
+    all_ids = sorted(set(revenue_by.keys()) | set(exp_by.keys()))
+    rows: list[MarginByCounterpartyRow] = []
+    for cp_id in all_ids:
+        rev_t = revenue_by.get(cp_id)
+        if rev_t:
+            name, rev = rev_t
+        else:
+            cp = db.get(Counterparty, cp_id)
+            name = cp.name if cp else str(cp_id)
+            rev = Decimal("0")
+        att = exp_by.get(cp_id, Decimal("0"))
+        margin = (rev - att).quantize(Decimal("0.01"))
+        rows.append(
+            MarginByCounterpartyRow(
+                counterparty_id=cp_id,
+                counterparty_name=name,
+                revenue=rev,
+                attributed_expenses=att,
+                margin=margin,
+            )
+        )
+    rows.sort(key=lambda r: r.revenue, reverse=True)
+    return MarginByCounterpartyOut(from_date=from_date, to_date=to_date, rows=rows)

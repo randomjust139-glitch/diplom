@@ -110,3 +110,50 @@ def test_receivables_report(client):
     assert body["as_of"] == str(d)
     assert Decimal(str(body["total_open"])) == Decimal("700")
     assert len(body["rows"]) >= 1
+
+
+def test_dashboard_summary_combines_payments_and_expenses(client):
+    d = date(2026, 6, 10)
+    _create_paid_invoice(client, "INV-D1", d, "500")
+    headers = auth_headers(client)
+    r_exp = client.post(
+        "/api/expenses",
+        json={
+            "category": "ФОТ",
+            "description": "Тест",
+            "amount": "100",
+            "expense_date": str(d),
+            "note": None,
+            "counterparty_id": None,
+        },
+        headers=headers,
+    )
+    assert r_exp.status_code == 201, r_exp.text
+    r = client.get(
+        "/api/dashboard/summary",
+        params={"from_date": "2026-06-01", "to_date": "2026-06-30"},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert Decimal(str(body["revenue"])) == Decimal("500")
+    assert Decimal(str(body["expenses_total"])) == Decimal("100")
+    assert Decimal(str(body["net_profit"])) == Decimal("400")
+    assert "monthly_cashflow" in body
+    assert "expenses_by_category" in body
+
+
+def test_margin_by_counterparty(client):
+    d = date(2026, 7, 1)
+    _create_paid_invoice(client, "INV-MG", d, "1000")
+    headers = auth_headers(client)
+    r = client.get(
+        "/api/reports/margin-by-counterparty",
+        params={"from_date": "2026-07-01", "to_date": "2026-07-31"},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    rows = r.json()["rows"]
+    assert len(rows) == 1
+    assert rows[0]["counterparty_name"] == "CP"
+    assert Decimal(str(rows[0]["revenue"])) == Decimal("1000")

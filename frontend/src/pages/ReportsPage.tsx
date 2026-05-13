@@ -40,6 +40,18 @@ type MonthlyReport = {
   total: string;
 };
 
+type MarginReport = {
+  from_date: string;
+  to_date: string;
+  rows: {
+    counterparty_id: number;
+    counterparty_name: string;
+    revenue: string;
+    attributed_expenses: string;
+    margin: string;
+  }[];
+};
+
 function defaultYearStart(): string {
   const d = new Date();
   d.setMonth(0, 1);
@@ -75,10 +87,12 @@ export function ReportsPage() {
   const [revenue, setRevenue] = useState<RevenueReport | null>(null);
   const [monthly, setMonthly] = useState<MonthlyReport | null>(null);
   const [recv, setRecv] = useState<ReceivablesReport | null>(null);
+  const [margin, setMargin] = useState<MarginReport | null>(null);
 
   const [loadingRevenue, setLoadingRevenue] = useState(false);
   const [loadingMonthly, setLoadingMonthly] = useState(false);
   const [loadingRecv, setLoadingRecv] = useState(false);
+  const [loadingMargin, setLoadingMargin] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   const revenueChartData = useMemo(
@@ -152,11 +166,25 @@ export function ReportsPage() {
     }
   }, [asOfDate]);
 
+  const loadMargin = useCallback(async () => {
+    setErr(null);
+    setLoadingMargin(true);
+    try {
+      const qs = new URLSearchParams({ from_date: fromDate, to_date: toDate }).toString();
+      const data = await apiJson<MarginReport>(`/api/reports/margin-by-counterparty?${qs}`);
+      setMargin(data);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.body || e.message : String(e));
+    } finally {
+      setLoadingMargin(false);
+    }
+  }, [fromDate, toDate]);
+
   async function loadAll() {
-    await Promise.all([loadRevenue(), loadMonthly(), loadRecv()]);
+    await Promise.all([loadRevenue(), loadMonthly(), loadRecv(), loadMargin()]);
   }
 
-  const anyLoading = loadingRevenue || loadingMonthly || loadingRecv;
+  const anyLoading = loadingRevenue || loadingMonthly || loadingRecv || loadingMargin;
 
   return (
     <div className="space-y-6">
@@ -200,6 +228,9 @@ export function ReportsPage() {
             </Button>
             <Button type="button" variant="secondary" size="sm" onClick={() => void loadRecv()} disabled={loadingRecv}>
               {loadingRecv ? "Дебиторка…" : "Только дебиторка"}
+            </Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => void loadMargin()} disabled={loadingMargin}>
+              {loadingMargin ? "Маржа…" : "Только маржа по клиентам"}
             </Button>
           </div>
         </CardContent>
@@ -393,6 +424,47 @@ export function ReportsPage() {
                 </TableBody>
               </Table>
             </>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Результаты: маржинальность по контрагентам</CardTitle>
+          <CardDescription>
+            Выручка (платежи) минус расходы, привязанные к контрагенту. Период:{" "}
+            {margin ? `${margin.from_date} — ${margin.to_date}` : "—"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!margin && !loadingMargin ? (
+            <p className="text-sm text-muted-foreground">Нажмите «Загрузить», чтобы получить данные.</p>
+          ) : null}
+          {loadingMargin ? <p className="text-sm text-muted-foreground">Загрузка…</p> : null}
+          {margin && !loadingMargin && margin.rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Нет данных за период.</p>
+          ) : null}
+          {margin && margin.rows.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Контрагент</TableHead>
+                  <TableHead className="text-right">Выручка</TableHead>
+                  <TableHead className="text-right">Расходы (по контрагенту)</TableHead>
+                  <TableHead className="text-right">Маржа</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {margin.rows.map((r) => (
+                  <TableRow key={r.counterparty_id}>
+                    <TableCell>{r.counterparty_name}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoneyRu(r.revenue)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoneyRu(r.attributed_expenses)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoneyRu(r.margin)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           ) : null}
         </CardContent>
       </Card>
