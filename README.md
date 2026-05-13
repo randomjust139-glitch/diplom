@@ -25,6 +25,8 @@ python -m app.seed
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
+Сидер сам вызывает `alembic upgrade head` перед очисткой таблиц, поэтому `python -m app.seed` можно запускать сразу после клонирования (при пустом `data/app.db`). Отдельный шаг `alembic upgrade head` всё равно полезен перед первым запуском API, если сидер не используется.
+
 - **SQLite файл:** `backend/data/app.db` (путь задаётся в `app/config.py`, переменная окружения `DATABASE_URL`).
 - При старте API выполняется `alembic upgrade head` (миграции до актуальной версии; под pytest отключено).
 - **Демо-учётные записи (только для разработки):** логин `admin`, пароль `admin`; логин `user`, пароль `user`. В продакшене смените секрет JWT и отключите сидер.

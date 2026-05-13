@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 
 
-def apply_migrations_to_head() -> None:
-    if "pytest" in sys.modules:
+def apply_migrations_to_head(*, skip_if_pytest: bool = True) -> None:
+    if skip_if_pytest and "pytest" in sys.modules:
         return
 
     from alembic import command

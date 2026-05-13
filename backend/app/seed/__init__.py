@@ -13,6 +13,7 @@ from pathlib import Path
 from sqlalchemy import delete
 
 from app.auth import hash_password
+from app.alembic_on_startup import apply_migrations_to_head
 from app.database import SessionLocal
 from app.services.invoice import invoice_lines_total, refresh_invoice_status
 from app.models import (
@@ -87,7 +88,12 @@ def run_seed() -> None:
     Idempotent in the sense that re-running always yields the same dataset shape:
     existing payments, invoice lines, invoices, analysts, expenses, contracts, service items,
     counterparties, and users are deleted first, then rows are inserted fresh.
+
+    Перед очисткой выполняется ``alembic upgrade head`` (даже если таблиц ещё нет — типичный случай
+    после клонирования репозитория без отдельного шага миграций).
     """
+    apply_migrations_to_head(skip_if_pytest=False)
+
     db = SessionLocal()
     rng = random.Random(42)
     try:
