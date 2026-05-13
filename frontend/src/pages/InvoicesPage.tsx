@@ -159,7 +159,7 @@ export function InvoicesPage() {
                   <TableCell>{r.total_amount}</TableCell>
                   <TableCell className="text-right">
                     <Button asChild size="sm" variant="outline">
-                      <Link to={`/invoices/${r.id}`}>Открыть</Link>
+                      <Link to={`${r.id}`}>Открыть</Link>
                     </Button>
                   </TableCell>
                 </TableRow>

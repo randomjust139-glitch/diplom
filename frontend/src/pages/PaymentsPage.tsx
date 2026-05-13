@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { apiJson } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -69,8 +69,11 @@ export function PaymentsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Платежи</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold">Платежи</h2>
+          <p className="text-sm text-muted-foreground">Оплаты по выставленным счетам.</p>
+        </div>
         <div className="flex items-center gap-2">
           <Button onClick={startCreate}>Новый платёж</Button>
           <Dialog open={open} onOpenChange={setOpen}>
@@ -132,7 +135,11 @@ export function PaymentsPage() {
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell>{invLabel(r.invoice_id)}</TableCell>
+                  <TableCell>
+                    <Link className="text-primary underline" to={`/clients/invoices/${r.invoice_id}`}>
+                      {invLabel(r.invoice_id)}
+                    </Link>
+                  </TableCell>
                   <TableCell>{r.payment_date}</TableCell>
                   <TableCell>{r.amount}</TableCell>
                 </TableRow>

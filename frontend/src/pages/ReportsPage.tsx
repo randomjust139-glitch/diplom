@@ -12,6 +12,7 @@ import {
 } from "recharts";
 
 import { ApiError, apiJson } from "@/api";
+import { DateRangeToolbar, DATA_RANGE_EARLIEST, todayISO } from "@/components/DateRangeToolbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -124,33 +125,29 @@ export function ReportsPage() {
     }));
   }, [recv]);
 
-  const loadRevenue = useCallback(async () => {
+  const fetchPeriodReports = useCallback(async (f: string, t: string) => {
     setErr(null);
     setLoadingRevenue(true);
+    setLoadingMonthly(true);
+    setLoadingMargin(true);
     try {
-      const qs = new URLSearchParams({ from_date: fromDate, to_date: toDate }).toString();
-      const data = await apiJson<RevenueReport>(`/api/reports/revenue?${qs}`);
-      setRevenue(data);
+      const qs = new URLSearchParams({ from_date: f, to_date: t }).toString();
+      const [rev, mon, mar] = await Promise.all([
+        apiJson<RevenueReport>(`/api/reports/revenue?${qs}`),
+        apiJson<MonthlyReport>(`/api/reports/monthly-inflows?${qs}`),
+        apiJson<MarginReport>(`/api/reports/margin-by-counterparty?${qs}`),
+      ]);
+      setRevenue(rev);
+      setMonthly(mon);
+      setMargin(mar);
     } catch (e) {
       setErr(e instanceof ApiError ? e.body || e.message : String(e));
     } finally {
       setLoadingRevenue(false);
-    }
-  }, [fromDate, toDate]);
-
-  const loadMonthly = useCallback(async () => {
-    setErr(null);
-    setLoadingMonthly(true);
-    try {
-      const qs = new URLSearchParams({ from_date: fromDate, to_date: toDate }).toString();
-      const data = await apiJson<MonthlyReport>(`/api/reports/monthly-inflows?${qs}`);
-      setMonthly(data);
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.body || e.message : String(e));
-    } finally {
       setLoadingMonthly(false);
+      setLoadingMargin(false);
     }
-  }, [fromDate, toDate]);
+  }, []);
 
   const loadRecv = useCallback(async () => {
     setErr(null);
@@ -166,22 +163,9 @@ export function ReportsPage() {
     }
   }, [asOfDate]);
 
-  const loadMargin = useCallback(async () => {
-    setErr(null);
-    setLoadingMargin(true);
-    try {
-      const qs = new URLSearchParams({ from_date: fromDate, to_date: toDate }).toString();
-      const data = await apiJson<MarginReport>(`/api/reports/margin-by-counterparty?${qs}`);
-      setMargin(data);
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.body || e.message : String(e));
-    } finally {
-      setLoadingMargin(false);
-    }
-  }, [fromDate, toDate]);
-
   async function loadAll() {
-    await Promise.all([loadRevenue(), loadMonthly(), loadRecv(), loadMargin()]);
+    await fetchPeriodReports(fromDate, toDate);
+    await loadRecv();
   }
 
   const anyLoading = loadingRevenue || loadingMonthly || loadingRecv || loadingMargin;
@@ -191,48 +175,55 @@ export function ReportsPage() {
       <div>
         <h1 className="text-2xl font-semibold">Отчёты</h1>
         <p className="text-muted-foreground">
-          Укажите периоды и дату среза — это входные параметры. После загрузки ниже отображаются итоги, таблицы и
-          графики.
+          Выберите период и при необходимости дату среза для дебиторки, затем нажмите «Загрузить отчёты за период».
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Входные параметры</CardTitle>
-          <CardDescription>Диапазон дат для выручки и помесячных поступлений; дата среза для дебиторки.</CardDescription>
+          <CardTitle>Параметры отчётов</CardTitle>
+          <CardDescription>
+            Период влияет на выручку, помесячные поступления и маржу. Дебиторка — на отдельную дату среза.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-end gap-4">
-            <div className="space-y-1">
-              <Label htmlFor="rep-from">С даты (включительно)</Label>
-              <Input id="rep-from" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+          <DateRangeToolbar
+            from={fromDate}
+            to={toDate}
+            onFromChange={setFromDate}
+            onToChange={setToDate}
+            onApply={() => void loadAll()}
+            onFullPeriodClick={() => {
+              const f = DATA_RANGE_EARLIEST;
+              const t = todayISO();
+              setFromDate(f);
+              setToDate(t);
+              void (async () => {
+                await fetchPeriodReports(f, t);
+                await loadRecv();
+              })();
+            }}
+          />
+          <div className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="rep-asof" className="text-sm">
+                Дебиторка на дату
+              </Label>
+              <Input
+                id="rep-asof"
+                type="date"
+                value={asOfDate}
+                onChange={(e) => setAsOfDate(e.target.value)}
+                className="min-h-10 w-full min-w-0 font-mono text-sm"
+              />
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="rep-to">По дату (включительно)</Label>
-              <Input id="rep-to" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="rep-asof">Дебиторка на дату</Label>
-              <Input id="rep-asof" type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)} />
-            </div>
-            <Button type="button" onClick={() => void loadAll()} disabled={anyLoading}>
-              {anyLoading ? "Загрузка…" : "Загрузить все отчёты"}
+            <Button type="button" className="w-full sm:w-auto" onClick={() => void loadRecv()} disabled={loadingRecv}>
+              {loadingRecv ? "…" : "Обновить дебиторку"}
             </Button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" size="sm" onClick={() => void loadRevenue()} disabled={loadingRevenue}>
-              {loadingRevenue ? "Выручка…" : "Только выручка"}
-            </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => void loadMonthly()} disabled={loadingMonthly}>
-              {loadingMonthly ? "Помесячно…" : "Только помесячно"}
-            </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => void loadRecv()} disabled={loadingRecv}>
-              {loadingRecv ? "Дебиторка…" : "Только дебиторка"}
-            </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => void loadMargin()} disabled={loadingMargin}>
-              {loadingMargin ? "Маржа…" : "Только маржа по клиентам"}
-            </Button>
-          </div>
+          <Button type="button" onClick={() => void loadAll()} disabled={anyLoading}>
+            {anyLoading ? "Загрузка…" : "Загрузить отчёты за период"}
+          </Button>
         </CardContent>
       </Card>
 

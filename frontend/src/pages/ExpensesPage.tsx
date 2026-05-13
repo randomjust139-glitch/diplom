@@ -68,10 +68,10 @@ export function ExpensesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Расходы</h1>
-          <p className="text-sm text-muted-foreground">Статьи расходов; при необходимости привязка к контрагенту.</p>
+          <h2 className="text-xl font-semibold">Расходы</h2>
+          <p className="text-sm text-muted-foreground">Статьи затрат; при необходимости привязка к контрагенту.</p>
         </div>
         <Button onClick={startCreate}>Новый расход</Button>
       </div>

@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { apiJson } from "@/api";
-import { Button } from "@/components/ui/button";
+import { DateRangeToolbar } from "@/components/DateRangeToolbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type LedgerRow = {
@@ -34,32 +32,28 @@ export function CashflowPage() {
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [from, to]);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Движение средств</h1>
-          <p className="text-sm text-muted-foreground">Поступления от клиентов и расходы компании в хронологии.</p>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <Label className="text-xs">С</Label>
-            <Input type="date" value={from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">По</Label>
-            <Input type="date" value={to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
-          </div>
-          <Button type="button" onClick={() => void load()}>
-            Показать
-          </Button>
-        </div>
+      <div>
+        <h2 className="text-xl font-semibold">Журнал операций</h2>
+        <p className="text-sm text-muted-foreground">
+          Входящие платежи по счетам и исходящие расходы в одной ленте.
+        </p>
       </div>
+
+      <DateRangeToolbar
+        from={from}
+        to={to}
+        onFromChange={(v) => setRange((r) => ({ ...r, from: v }))}
+        onToChange={(v) => setRange((r) => ({ ...r, to: v }))}
+        onApply={load}
+      />
+
       <Card>
         <CardHeader>
-          <CardTitle>Журнал операций</CardTitle>
+          <CardTitle>Операции</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
@@ -73,7 +67,7 @@ export function CashflowPage() {
             </TableHeader>
             <TableBody>
               {rows.map((r, i) => (
-                <TableRow key={`${r.reference ?? i}`}>
+                <TableRow key={r.reference ?? String(i)}>
                   <TableCell>{r.entry_date}</TableCell>
                   <TableCell>{r.direction === "in" ? "Поступление" : "Списание"}</TableCell>
                   <TableCell className="text-right tabular-nums">

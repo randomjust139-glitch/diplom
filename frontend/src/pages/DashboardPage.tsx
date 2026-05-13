@@ -17,11 +17,10 @@ import {
 } from "recharts";
 
 import { apiJson } from "@/api";
+import { DateRangeToolbar } from "@/components/DateRangeToolbar";
 import { getStoredUser } from "@/auth-storage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 type DashboardSummary = {
   from_date: string;
@@ -101,26 +100,20 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Обзорная панель</h1>
+          <h1 className="text-2xl font-semibold">Обзор</h1>
           <p className="text-muted-foreground">
-            {user?.email} — KPI и графики финансовых потоков (по отчёту о практике).
+            {user?.email} — выручка, расходы и загрузка команды за выбранный период.
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <Label className="text-xs">С</Label>
-            <Input type="date" value={from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">По</Label>
-            <Input type="date" value={to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
-          </div>
-          <Button type="button" onClick={() => void load()}>
-            Обновить
-          </Button>
-        </div>
+        <DateRangeToolbar
+          from={from}
+          to={to}
+          onFromChange={(v) => setRange((r) => ({ ...r, from: v }))}
+          onToChange={(v) => setRange((r) => ({ ...r, to: v }))}
+          onApply={load}
+        />
       </div>
 
       {err ? <p className="text-sm text-destructive">{err}</p> : null}
@@ -142,7 +135,7 @@ export function DashboardPage() {
             </Card>
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Чистая прибыль (упрощённо)</CardDescription>
+                <CardDescription>Чистый результат (упрощённо)</CardDescription>
                 <CardTitle className="text-2xl">{fmtMoney(data.net_profit)}</CardTitle>
               </CardHeader>
             </Card>
@@ -163,7 +156,7 @@ export function DashboardPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Доходы и расходы по месяцам</CardTitle>
-                <CardDescription>Линейный график динамики</CardDescription>
+                <CardDescription>Динамика поступлений и списаний</CardDescription>
               </CardHeader>
               <CardContent className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
@@ -183,7 +176,7 @@ export function DashboardPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Структура расходов</CardTitle>
-                <CardDescription>По статьям за выбранный период</CardDescription>
+                <CardDescription>По статьям за период</CardDescription>
               </CardHeader>
               <CardContent className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
@@ -213,7 +206,7 @@ export function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle>Чистый денежный поток по месяцам</CardTitle>
-              <CardDescription>Столбчатая диаграмма (поступления − расходы)</CardDescription>
+              <CardDescription>Поступления минус расходы</CardDescription>
             </CardHeader>
             <CardContent className="h-72">
               <ResponsiveContainer width="100%" height="100%">
@@ -228,19 +221,19 @@ export function DashboardPage() {
             </CardContent>
           </Card>
 
-          <div className="flex flex-wrap gap-3 text-sm">
-            <Link className="text-primary underline" to="/cashflow">
-              Движение средств
-            </Link>
-            <Link className="text-primary underline" to="/analysts">
-              Аналитики
-            </Link>
-            <Link className="text-primary underline" to="/expenses">
-              Расходы
-            </Link>
-            <Link className="text-primary underline" to="/reports">
-              Отчёты
-            </Link>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/finance/ledger">Журнал операций</Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/team">Команда</Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/finance/expenses">Расходы</Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/reports">Отчёты</Link>
+            </Button>
           </div>
         </>
       ) : !err ? (

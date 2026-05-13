@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { apiJson } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,10 @@ export function InvoiceDetailPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Счёт {inv.number}</h1>
+        <Link to="/clients/invoices" className="text-sm text-primary underline">
+          ← К списку счетов
+        </Link>
+        <h1 className="mt-2 text-2xl font-semibold">Счёт {inv.number}</h1>
         <p className="text-muted-foreground">
           Статус: {inv.status}. Сумма: {inv.total_amount}. Дата: {inv.issue_date}
         </p>

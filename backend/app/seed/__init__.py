@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -272,14 +273,15 @@ def run_seed() -> None:
                 n_lines = rng.randint(1, 4)
                 for li in range(n_lines):
                     svc = rng.choice(service_items)
-                    qty_roll = rng.random()
-                    if qty_roll < 0.35:
-                        qty = Decimal(str(rng.randint(8, 120)))
-                    elif qty_roll < 0.7:
-                        qty = Decimal(str(rng.randint(1, 8))) + Decimal("0.25") * rng.randint(0, 3)
+                    # Условно «человеко-дни» (кратно 8) + редкие дробные спринты
+                    if rng.random() < 0.82:
+                        blocks = rng.choice([1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20])
+                        qty = Decimal(str(blocks * 8))
                     else:
-                        qty = Decimal("1")
-                    jitter = Decimal(str(rng.uniform(0.92, 1.12)))
+                        qty = (Decimal(str(rng.randint(2, 25))) + Decimal("0.5") * rng.randint(0, 1)).quantize(
+                            Decimal("0.01")
+                        )
+                    jitter = Decimal(str(rng.uniform(0.97, 1.04)))
                     unit = (svc.default_unit_price * jitter).quantize(Decimal("0.01"))
                     desc = f"{svc.name}, поз. {li + 1}"
                     inv.lines.append(
@@ -385,31 +387,78 @@ def run_seed() -> None:
         db.add_all(new_payments)
         db.flush()
 
-        expense_categories = (
-            ("ФОТ", "Начисления по аналитикам и координации проектов"),
-            ("Аренда", "Офис и коворкинг"),
-            ("Налоги", "Налоговые платежи и взносы"),
-            ("Маркетинг", "Участие в конференциях и реклама"),
-            ("Подрядчики", "Субподряд на отдельные задачи"),
-            ("Прочие", "Программное обеспечение, связь, обучение"),
-        )
+        total_paid = sum(p.amount for p in new_payments)
+        expense_ratio = Decimal(str(rng.uniform(0.62, 0.69)))
+        expense_budget = (total_paid * expense_ratio).quantize(Decimal("0.01")) if total_paid > 0 else Decimal("0")
+
+        def _month_starts(d0: date, d1: date) -> list[date]:
+            y, m = d0.year, d0.month
+            out: list[date] = []
+            cur = date(y, m, 1)
+            end_anchor = date(d1.year, d1.month, 1)
+            while cur <= end_anchor:
+                out.append(cur)
+                if m == 12:
+                    y += 1
+                    m = 1
+                else:
+                    m += 1
+                cur = date(y, m, 1)
+            return out
+
+        cat_hints: list[tuple[str, str, Decimal]] = [
+            ("ФОТ", "Фонд оплаты труда (аутстафф, координация)", Decimal("0.46")),
+            ("Подрядчики", "Привлечённые специалисты и субподряд", Decimal("0.18")),
+            ("Аренда", "Офис, коворкинг, инфраструктура", Decimal("0.12")),
+            ("Налоги", "Взносы и налоговые платежи", Decimal("0.11")),
+            ("Маркетинг", "Конференции, контент, реклама", Decimal("0.06")),
+            ("Прочие", "ПО, связь, обучение, страхование", Decimal("0.07")),
+        ]
+        wsum = sum(w for _, _, w in cat_hints)
+        cat_norm = [(a, b, (w / wsum).quantize(Decimal("0.0001"))) for a, b, w in cat_hints]
+
+        def pick_cat_hint() -> tuple[str, str]:
+            r = Decimal(str(rng.random()))
+            acc = Decimal("0")
+            for cat, desc, w in cat_norm:
+                acc += w
+                if r <= acc:
+                    return cat, desc
+            return cat_hints[0][0], cat_hints[0][1]
+
+        month_starts = _month_starts(pay_window_start, pay_window_end)
+        n_months = max(1, len(month_starts))
         expense_rows: list[Expense] = []
-        for _ in range(160):
-            cat, hint = rng.choice(expense_categories)
-            d = pay_window_start + timedelta(days=rng.randint(0, (pay_window_end - pay_window_start).days))
-            base = rng.choice([4200, 8900, 15000, 28000, 55000, 120000])
-            amt = (Decimal(str(base)) * Decimal(str(rng.uniform(0.4, 1.8)))).quantize(Decimal("0.01"))
-            cp_link = rng.choice(counterparties).id if rng.random() < 0.18 else None
-            expense_rows.append(
-                Expense(
-                    category=cat,
-                    description=f"{hint} ({d.strftime('%Y-%m')})",
-                    amount=amt,
-                    expense_date=d,
-                    note=None,
-                    counterparty_id=cp_link,
+        for ms in month_starts:
+            month_share = (
+                expense_budget / Decimal(n_months) * Decimal(str(rng.uniform(0.9, 1.1)))
+            ).quantize(Decimal("0.01"))
+            if month_share <= 0:
+                continue
+            n_splits = rng.randint(2, 5)
+            raw_w = [rng.random() for _ in range(n_splits)]
+            sw = sum(raw_w)
+            parts = [(month_share * Decimal(str(x / sw))).quantize(Decimal("0.01")) for x in raw_w]
+            drift = month_share - sum(parts)
+            if parts:
+                parts[-1] = (parts[-1] + drift).quantize(Decimal("0.01"))
+            last_day = monthrange(ms.year, ms.month)[1]
+            for amt in parts:
+                if amt <= 0:
+                    continue
+                cat, hint = pick_cat_hint()
+                d = ms + timedelta(days=rng.randint(0, last_day - 1))
+                cp_link = rng.choice(counterparties).id if rng.random() < 0.11 else None
+                expense_rows.append(
+                    Expense(
+                        category=cat,
+                        description=f"{hint} — {d.strftime('%Y-%m')}",
+                        amount=max(amt, Decimal("50")),
+                        expense_date=d,
+                        note=None,
+                        counterparty_id=cp_link,
+                    )
                 )
-            )
         db.add_all(expense_rows)
 
         for inv in invoices:

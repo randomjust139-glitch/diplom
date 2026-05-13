@@ -22,7 +22,12 @@ type ServiceItem = {
   default_unit_price: string;
 };
 
-export function ServicesPage() {
+type ServicesPageProps = {
+  /** Встроено в «Настройки», без крупного заголовка страницы */
+  embedded?: boolean;
+};
+
+export function ServicesPage({ embedded = false }: ServicesPageProps) {
   const [rows, setRows] = useState<ServiceItem[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ServiceItem | null>(null);
@@ -93,7 +98,11 @@ export function ServicesPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Услуги</h1>
+        {embedded ? (
+          <h2 className="text-lg font-semibold tracking-tight">Номенклатура услуг</h2>
+        ) : (
+          <h1 className="text-2xl font-semibold">Услуги</h1>
+        )}
         <div className="flex items-center gap-2">
           <Button onClick={startCreate}>Добавить</Button>
           <Dialog open={open} onOpenChange={setOpen}>
