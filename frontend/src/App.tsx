@@ -3,7 +3,6 @@ import { Navigate, Route, Routes, useLocation, useParams } from "react-router-do
 
 import { AppLayout } from "@/components/AppLayout";
 import { getToken } from "@/auth-storage";
-import { AnalystsPage } from "@/pages/AnalystsPage";
 import { CashflowPage } from "@/pages/CashflowPage";
 import { ClientsLayout } from "@/layouts/ClientsLayout";
 import { ContractsPage } from "@/pages/ContractsPage";
@@ -66,7 +65,6 @@ export function App() {
           <Route path="invoices/:id" element={<InvoiceDetailPage />} />
         </Route>
 
-        <Route path="team" element={<AnalystsPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="settings" element={<SettingsPage />} />
 
@@ -79,7 +77,6 @@ export function App() {
         <Route path="invoices" element={<Navigate to="/clients/invoices" replace />} />
         <Route path="invoices/:id" element={<LegacyInvoiceDetailRedirect />} />
         <Route path="services" element={<Navigate to="/settings" replace />} />
-        <Route path="analysts" element={<Navigate to="/team" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

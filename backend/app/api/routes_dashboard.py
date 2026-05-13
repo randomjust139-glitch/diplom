@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.models import Analyst, AnalystPlacement, Expense, Payment
+from app.models import Expense, Payment
 from app.schemas import CategoryAmountPoint, DashboardSummaryOut, MonthCashflowPoint
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -30,11 +30,6 @@ def _month_starts(from_date: date, to_date: date) -> list[date]:
     return out
 
 
-def _month_end(d: date) -> date:
-    last = monthrange(d.year, d.month)[1]
-    return date(d.year, d.month, last)
-
-
 @router.get("/summary", response_model=DashboardSummaryOut)
 def dashboard_summary(from_date: date, to_date: date, db: SessionDep, _user: CurrentUser) -> DashboardSummaryOut:
     rev_row = db.execute(
@@ -52,15 +47,6 @@ def dashboard_summary(from_date: date, to_date: date, db: SessionDep, _user: Cur
     expenses_total = Decimal(str(exp_row[0])).quantize(Decimal("0.01"))
 
     net_profit = (revenue - expenses_total).quantize(Decimal("0.01"))
-
-    analysts = list(db.execute(select(Analyst)).scalars().all())
-    analysts_total = len(analysts)
-    analysts_on_project = sum(1 for a in analysts if a.placement == AnalystPlacement.project)
-    if analysts:
-        avg_util = sum(a.utilization_pct for a in analysts) / len(analysts)
-        avg_utilization_pct = Decimal(str(avg_util)).quantize(Decimal("0.01"))
-    else:
-        avg_utilization_pct = Decimal("0")
 
     inflow_by_month: dict[tuple[int, int], Decimal] = defaultdict(lambda: Decimal("0"))
     for d, amt in db.execute(
@@ -103,9 +89,6 @@ def dashboard_summary(from_date: date, to_date: date, db: SessionDep, _user: Cur
         revenue=revenue,
         expenses_total=expenses_total,
         net_profit=net_profit,
-        analysts_total=analysts_total,
-        analysts_on_project=analysts_on_project,
-        avg_utilization_pct=avg_utilization_pct,
         monthly_cashflow=monthly_cashflow,
         expenses_by_category=expenses_by_category,
     )

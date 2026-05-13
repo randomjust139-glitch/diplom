@@ -235,48 +235,7 @@ class MonthlyInflowsOut(BaseModel):
     total: Decimal
 
 
-# --- Analysts & expenses (преддипломный отчёт, гл. 4) ---
-
-
-class AnalystGradeEnum(str, Enum):
-    junior = "junior"
-    middle = "middle"
-    senior = "senior"
-    lead = "lead"
-
-
-class AnalystPlacementEnum(str, Enum):
-    bench = "bench"
-    project = "project"
-
-
-class AnalystBase(BaseModel):
-    full_name: str
-    grade: AnalystGradeEnum
-    daily_rate: Decimal = Field(default=Decimal("0"))
-    utilization_pct: Decimal = Field(default=Decimal("0"))
-    placement: AnalystPlacementEnum = AnalystPlacementEnum.bench
-    contract_id: int | None = None
-
-
-class AnalystCreate(AnalystBase):
-    pass
-
-
-class AnalystUpdate(BaseModel):
-    full_name: str | None = None
-    grade: AnalystGradeEnum | None = None
-    daily_rate: Decimal | None = None
-    utilization_pct: Decimal | None = None
-    placement: AnalystPlacementEnum | None = None
-    contract_id: int | None = None
-
-
-class AnalystOut(AnalystBase):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    created_at: datetime
+# --- Expenses ---
 
 
 class ExpenseBase(BaseModel):
@@ -326,9 +285,6 @@ class DashboardSummaryOut(BaseModel):
     revenue: Decimal
     expenses_total: Decimal
     net_profit: Decimal
-    analysts_total: int
-    analysts_on_project: int
-    avg_utilization_pct: Decimal
     monthly_cashflow: list[MonthCashflowPoint]
     expenses_by_category: list[CategoryAmountPoint]
 

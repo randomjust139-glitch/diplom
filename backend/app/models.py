@@ -27,18 +27,6 @@ class InvoiceStatus(str, enum.Enum):
     paid = "paid"
 
 
-class AnalystGrade(str, enum.Enum):
-    junior = "junior"
-    middle = "middle"
-    senior = "senior"
-    lead = "lead"
-
-
-class AnalystPlacement(str, enum.Enum):
-    bench = "bench"
-    project = "project"
-
-
 class User(Base):
     __tablename__ = "users"
 
@@ -81,7 +69,6 @@ class Contract(Base):
 
     counterparty: Mapped[Counterparty] = relationship(back_populates="contracts")
     invoices: Mapped[list[Invoice]] = relationship(back_populates="contract")
-    analysts: Mapped[list[Analyst]] = relationship(back_populates="contract")
 
 
 class ServiceItem(Base):
@@ -148,25 +135,6 @@ class Payment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     invoice: Mapped[Invoice] = relationship(back_populates="payments")
-
-
-class Analyst(Base):
-    __tablename__ = "analysts"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    full_name: Mapped[str] = mapped_column(String(255))
-    grade: Mapped[AnalystGrade] = mapped_column(SAEnum(AnalystGrade, native_enum=False, length=32))
-    daily_rate: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
-    utilization_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0"))
-    placement: Mapped[AnalystPlacement] = mapped_column(
-        SAEnum(AnalystPlacement, native_enum=False, length=32), default=AnalystPlacement.bench
-    )
-    contract_id: Mapped[int | None] = mapped_column(
-        ForeignKey("contracts.id", ondelete="SET NULL"), nullable=True
-    )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-    contract: Mapped[Contract | None] = relationship(back_populates="analysts")
 
 
 class Expense(Base):

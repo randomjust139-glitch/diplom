@@ -28,9 +28,6 @@ type DashboardSummary = {
   revenue: string;
   expenses_total: string;
   net_profit: string;
-  analysts_total: number;
-  analysts_on_project: number;
-  avg_utilization_pct: string;
   monthly_cashflow: { period: string; inflow: string; outflow: string; net: string }[];
   expenses_by_category: { category: string; amount: string }[];
 };
@@ -104,7 +101,7 @@ export function DashboardPage() {
         <div>
           <h1 className="text-2xl font-semibold">Обзор</h1>
           <p className="text-muted-foreground">
-            {user?.email} — выручка, расходы и загрузка команды за выбранный период.
+            {user?.email} — выручка и расходы за выбранный период.
           </p>
         </div>
         <DateRangeToolbar
@@ -120,7 +117,7 @@ export function DashboardPage() {
 
       {data ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Выручка (поступления)</CardDescription>
@@ -138,17 +135,6 @@ export function DashboardPage() {
                 <CardDescription>Чистый результат (упрощённо)</CardDescription>
                 <CardTitle className="text-2xl">{fmtMoney(data.net_profit)}</CardTitle>
               </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Аналитики на проектах / всего</CardDescription>
-                <CardTitle className="text-2xl">
-                  {data.analysts_on_project} / {data.analysts_total}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Средняя утилизация: {Number(data.avg_utilization_pct).toFixed(1)}%
-              </CardContent>
             </Card>
           </div>
 
@@ -224,9 +210,6 @@ export function DashboardPage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link to="/finance/ledger">Журнал операций</Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/team">Команда</Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link to="/finance/expenses">Расходы</Link>

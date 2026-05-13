@@ -17,9 +17,6 @@ from app.alembic_on_startup import apply_migrations_to_head
 from app.database import SessionLocal
 from app.services.invoice import invoice_lines_total, refresh_invoice_status
 from app.models import (
-    Analyst,
-    AnalystGrade,
-    AnalystPlacement,
     Contract,
     Counterparty,
     Expense,
@@ -86,7 +83,7 @@ def run_seed() -> None:
     Replace all business tables with mock data, then insert demo users.
 
     Idempotent in the sense that re-running always yields the same dataset shape:
-    existing payments, invoice lines, invoices, analysts, expenses, contracts, service items,
+    existing payments, invoice lines, invoices, expenses, contracts, service items,
     counterparties, and users are deleted first, then rows are inserted fresh.
 
     Перед очисткой выполняется ``alembic upgrade head`` (даже если таблиц ещё нет — типичный случай
@@ -100,7 +97,6 @@ def run_seed() -> None:
         db.execute(delete(Payment))
         db.execute(delete(InvoiceLine))
         db.execute(delete(Invoice))
-        db.execute(delete(Analyst))
         db.execute(delete(Expense))
         db.execute(delete(Contract))
         db.execute(delete(ServiceItem))
@@ -191,78 +187,6 @@ def run_seed() -> None:
             )
         db.add_all(contracts)
         db.flush()
-
-        grades_cycle = (
-            AnalystGrade.junior,
-            AnalystGrade.middle,
-            AnalystGrade.senior,
-            AnalystGrade.lead,
-        )
-        daily_by_grade = {
-            AnalystGrade.junior: Decimal("280"),
-            AnalystGrade.middle: Decimal("420"),
-            AnalystGrade.senior: Decimal("580"),
-            AnalystGrade.lead: Decimal("720"),
-        }
-        analyst_first = (
-            "Алексей",
-            "Мария",
-            "Дмитрий",
-            "Елена",
-            "Иван",
-            "Ольга",
-            "Сергей",
-            "Анна",
-            "Павел",
-            "Татьяна",
-            "Никита",
-            "Юлия",
-            "Кирилл",
-            "Светлана",
-            "Артём",
-            "Виктория",
-            "Максим",
-            "Полина",
-            "Глеб",
-            "Екатерина",
-            "Роман",
-            "Дарья",
-            "Владислав",
-            "Алина",
-            "Игорь",
-            "Ксения",
-            "Станислав",
-            "Михаил",
-        )
-        analyst_last = (
-            "Волков",
-            "Орлова",
-            "Соколов",
-            "Кузнецова",
-            "Попов",
-            "Лебедева",
-            "Новиков",
-            "Морозова",
-            "Фёдоров",
-            "Васильева",
-        )
-        analyst_rows: list[Analyst] = []
-        for i in range(len(analyst_first)):
-            g = grades_cycle[i % len(grades_cycle)]
-            on_project = rng.random() < 0.62
-            cid = rng.choice(contracts).id if on_project and contracts else None
-            util = Decimal(str(rng.randint(45, 98))) if on_project else Decimal(str(rng.randint(0, 35)))
-            analyst_rows.append(
-                Analyst(
-                    full_name=f"{analyst_first[i]} {analyst_last[i % len(analyst_last)]}",
-                    grade=g,
-                    daily_rate=daily_by_grade[g],
-                    utilization_pct=util,
-                    placement=AnalystPlacement.project if on_project else AnalystPlacement.bench,
-                    contract_id=cid if on_project else None,
-                )
-            )
-        db.add_all(analyst_rows)
 
         # Invoices: several per contract, spread over last ~16 months.
         invoices: list[Invoice] = []
@@ -476,7 +400,6 @@ def run_seed() -> None:
         n_inv = len(invoices)
         n_lines = sum(len(inv.lines) for inv in invoices)
         n_pay = len(new_payments)
-        n_analyst = len(analyst_rows)
         n_exp = len(expense_rows)
 
         db.commit()
@@ -486,7 +409,7 @@ def run_seed() -> None:
             "Counts: "
             f"users=2, counterparties={n_cp}, service_items={n_svc}, "
             f"contracts={n_ctr}, invoices={n_inv}, invoice_lines={n_lines}, payments={n_pay}, "
-            f"analysts={n_analyst}, expenses={n_exp}"
+            f"expenses={n_exp}"
         )
         counts_path = Path(__file__).resolve().parent.parent.parent / "data" / "seed_last_counts.json"
         counts_path.parent.mkdir(parents=True, exist_ok=True)
@@ -500,7 +423,6 @@ def run_seed() -> None:
                     "invoices": n_inv,
                     "invoice_lines": n_lines,
                     "payments": n_pay,
-                    "analysts": n_analyst,
                     "expenses": n_exp,
                 },
                 indent=2,

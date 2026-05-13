@@ -22,9 +22,6 @@ export function AppLayout() {
       <NavLink to="/clients/counterparties" className={linkClass}>
         Клиенты
       </NavLink>
-      <NavLink to="/team" className={linkClass}>
-        Команда
-      </NavLink>
       <NavLink to="/reports" className={linkClass}>
         Отчёты
       </NavLink>

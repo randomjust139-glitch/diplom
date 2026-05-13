@@ -4,7 +4,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.alembic_on_startup import apply_migrations_to_head
-from app.api.routes_analysts import router as analysts_router
 from app.api.routes_auth import router as auth_router
 from app.api.routes_cashflow import router as cashflow_router
 from app.api.routes_contracts import router as contracts_router
@@ -42,7 +41,6 @@ def create_app() -> FastAPI:
     app.include_router(invoices_router, prefix="/api")
     app.include_router(payments_router, prefix="/api")
     app.include_router(reports_router, prefix="/api")
-    app.include_router(analysts_router, prefix="/api")
     app.include_router(expenses_router, prefix="/api")
     app.include_router(dashboard_router, prefix="/api")
     app.include_router(cashflow_router, prefix="/api")
